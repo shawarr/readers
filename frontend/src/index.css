@@ -1,0 +1,230 @@
+@import url('https://fonts.googleapis.com/css?family=Rufina:400,700&display=swap');
+@import url('https://fonts.googleapis.com/css?family=Open+Sans:400,600,700&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-heading: "Rufina", Georgia, serif;
+  --font-body: "Open Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+
+  --color-brand-red: #E11923;
+  --color-brand-red-dark: #B91420;
+  --color-brand-dark: #202226;
+  --color-brand-slate: #363f4d;
+  --color-brand-gold: #eeb900;
+  --color-brand-cream: #FAF7F1;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-body);
+  background-color: var(--color-brand-cream);
+  color: var(--color-brand-dark);
+}
+
+h1, h2, h3, .font-heading {
+  font-family: var(--font-heading);
+}
+
+::selection {
+  background-color: var(--color-brand-gold);
+  color: var(--color-brand-dark);
+}
+
+/* iOS Safari auto-zooms the viewport when a focused form control has a font-size
+   below 16px, which is what makes tapping the search box jump the whole page.
+   Raising controls to 16px on small screens prevents that without setting
+   maximum-scale on the viewport, so pinch-zoom still works. */
+@media (max-width: 639px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* Dual-thumb price slider: two stacked range inputs share one track, so the
+   inputs themselves must be transparent to pointer events while their thumbs
+   stay grabbable. */
+.range-input {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  pointer-events: none;
+  margin: 0;
+}
+
+.range-input:focus {
+  outline: none;
+}
+
+.range-input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  pointer-events: auto;
+  height: 16px;
+  width: 16px;
+  border-radius: 9999px;
+  background: #fff;
+  border: 2px solid var(--color-brand-red);
+  box-shadow: 0 1px 3px rgba(32, 34, 38, 0.25);
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.range-input::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
+
+.range-input::-moz-range-thumb {
+  pointer-events: auto;
+  height: 16px;
+  width: 16px;
+  border-radius: 9999px;
+  background: #fff;
+  border: 2px solid var(--color-brand-red);
+  box-shadow: 0 1px 3px rgba(32, 34, 38, 0.25);
+  cursor: pointer;
+}
+
+.range-input::-moz-range-track {
+  background: transparent;
+}
+
+/* Mobile navigation drawer */
+@keyframes slide-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.animate-slide-in-left {
+  animation: slide-in-left 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Modal / popup entrance */
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-modal-in {
+  animation: modal-in 0.25s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-modal-in,
+  .animate-slide-in-left,
+  .animate-fade-in-up,
+  .animate-qty-pulse,
+  .animate-check-pop,
+  .animate-check-ring,
+  .animate-check-circle,
+  .animate-check-mark {
+    animation: none;
+  }
+}
+
+/* Cart line-item enter animation and collapse-on-remove */
+@keyframes fade-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in-up {
+  animation: fade-in-up 0.35s ease-out both;
+}
+
+.cart-item-collapse {
+  display: grid;
+  transition: grid-template-rows 0.3s ease-in-out, opacity 0.3s ease-in-out;
+}
+
+/* Quantity stepper micro-interaction */
+@keyframes qty-pulse {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.3);
+    color: var(--color-brand-red);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.animate-qty-pulse {
+  animation: qty-pulse 0.28s ease-out;
+}
+
+/* Checkout success checkmark */
+@keyframes check-pop {
+  0% {
+    transform: scale(0.5);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes check-circle-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes check-mark-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes check-ring-pulse {
+  0% {
+    transform: scale(0.9);
+    opacity: 0.5;
+  }
+  100% {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+
+.animate-check-pop {
+  animation: check-pop 0.5s ease-out both;
+}
+
+.animate-check-ring {
+  animation: check-ring-pulse 1s ease-out 0.1s both;
+}
+
+.animate-check-circle {
+  animation: check-circle-draw 0.5s ease-out 0.05s forwards;
+}
+
+.animate-check-mark {
+  animation: check-mark-draw 0.35s ease-out 0.45s forwards;
+}
