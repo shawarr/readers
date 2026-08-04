@@ -1,6 +1,6 @@
 """Create or reset a staff account.
 
-    python create_staff.py "Name" email@example.com --role admin [--password ...]
+    python create_staff.py "Name" username --role admin [--password ...]
 
 Prints a generated password when one is not supplied. There is deliberately no
 self-service staff registration endpoint.
@@ -18,7 +18,7 @@ from models import StaffUser
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("name")
-    parser.add_argument("email")
+    parser.add_argument("username")
     parser.add_argument("--role", default="admin", choices=["admin", "staff"])
     parser.add_argument("--password", default=None)
     args = parser.parse_args()
@@ -28,7 +28,7 @@ def main() -> int:
 
     db = SessionLocal()
     try:
-        existing = db.query(StaffUser).filter_by(email=args.email).first()
+        existing = db.query(StaffUser).filter_by(email=args.username).first()
         if existing:
             existing.name = args.name
             existing.role = args.role
@@ -39,7 +39,7 @@ def main() -> int:
             db.add(
                 StaffUser(
                     name=args.name,
-                    email=args.email,
+                    email=args.username,
                     password_hash=hash_password(password),
                     role=args.role,
                     active=True,
@@ -51,7 +51,7 @@ def main() -> int:
         db.close()
 
     print(f"{action} staff account")
-    print(f"  email:    {args.email}")
+    print(f"  username: {args.username}")
     print(f"  role:     {args.role}")
     print(f"  password: {password}")
     if not args.password:

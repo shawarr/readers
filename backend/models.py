@@ -39,8 +39,9 @@ class Product(Base):
     isbn = Column(String, nullable=True)
     price = Column(Float, nullable=False)
     special_price = Column(Float, nullable=True)
-    # Stock level is owned by the shop's POS, not by this app. The website only
-    # ever reads it. Nothing here should decrement or reserve quantity.
+    # Kept in step with the shop's POS by a scheduled sync, and editable by staff
+    # in the admin between runs. Checkout still never decrements it: an online
+    # order is a request, invoiced at the register.
     quantity = Column(Integer, default=0)
     status = Column(Boolean, default=True)
     image_url = Column(String, nullable=True)

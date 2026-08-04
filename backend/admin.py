@@ -102,7 +102,7 @@ def paginate(query, page: int, page_size: int):
 
 @router.post("/auth/login", response_model=s.StaffOut)
 def staff_login(body: s.StaffLogin, response: Response, db: Session = Depends(get_db)):
-    staff = db.query(models.StaffUser).filter_by(email=body.email).first()
+    staff = db.query(models.StaffUser).filter_by(email=body.username).first()
     if not staff or not staff.active or not verify_password(body.password, staff.password_hash):
         raise HTTPException(401, "Invalid email or password")
 
@@ -150,10 +150,10 @@ def create_staff(
 ):
     if body.role not in ("admin", "staff"):
         raise HTTPException(400, "Unknown role")
-    if db.query(models.StaffUser).filter_by(email=body.email).first():
-        raise HTTPException(400, "Email already registered")
+    if db.query(models.StaffUser).filter_by(email=body.username).first():
+        raise HTTPException(400, "That username is already taken")
     member = models.StaffUser(
-        name=body.name, email=body.email, password_hash=hash_password(body.password), role=body.role
+        name=body.name, email=body.username, password_hash=hash_password(body.password), role=body.role
     )
     db.add(member)
     db.flush()

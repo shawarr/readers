@@ -20,7 +20,7 @@ const NAV = [
 ]
 
 function AdminLogin({ onAuthed }) {
-  const [form, setForm] = useState({ email: '', password: '' })
+  const [form, setForm] = useState({ username: '', password: '' })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -29,7 +29,7 @@ function AdminLogin({ onAuthed }) {
     setError('')
     setBusy(true)
     try {
-      onAuthed(await adminApi.login(form.email, form.password))
+      onAuthed(await adminApi.login(form.username, form.password))
     } catch (err) {
       setError(err.message)
     } finally {
@@ -45,13 +45,14 @@ function AdminLogin({ onAuthed }) {
         <p className="mt-1 text-sm text-slate-500">Shop administration</p>
 
         <div className="mt-6 space-y-4">
-          <Field label="Email">
+          <Field label="Username">
             <input
-              type="email"
+              type="text"
               required
               autoFocus
-              value={form.email}
-              onChange={(e) => setForm({ ...form, email: e.target.value })}
+              autoComplete="username"
+              value={form.username}
+              onChange={(e) => setForm({ ...form, username: e.target.value })}
               className={inputClass}
             />
           </Field>
@@ -59,6 +60,7 @@ function AdminLogin({ onAuthed }) {
             <input
               type="password"
               required
+              autoComplete="current-password"
               value={form.password}
               onChange={(e) => setForm({ ...form, password: e.target.value })}
               className={inputClass}

@@ -13,8 +13,9 @@ defaults:
   terminal), or Pay in Store. Nothing is charged on the website.
 - **Stock is never decremented by the website.** An online order is a *request*.
   Staff pick it, close the invoice at the physical register, and hand it to the
-  courier who collects payment. The POS remains the single source of truth for
-  inventory, so `Product.quantity` is treated as read-only, externally-owned data.
+  courier who collects payment. Quantities are kept in step with the shop's POS by
+  a scheduled sync; staff can also correct them in the admin between runs, but
+  checkout itself never touches stock.
 
 There are no digital gift certificates (gift cards are physical, sold in store)
 and no returns flow (the shop has no returns policy).
@@ -87,7 +88,7 @@ rsync -a --delete dist/ /var/www/readers.shawar.xyz/html/
 Create the first staff account:
 
 ```bash
-docker exec readers-backend python create_staff.py "Name" you@example.com --role admin
+docker exec readers-backend python create_staff.py "Name" username --role admin
 ```
 
 Then sign in at `/admin`. Staff authentication is deliberately separate from

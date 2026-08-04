@@ -12,6 +12,7 @@ const STOCK_TABS = [
 
 function EditRow({ product, onSaved, onCancel }) {
   const [form, setForm] = useState({
+    quantity: product.quantity,
     price: product.price,
     special_price: product.special_price ?? '',
     status: product.status,
@@ -24,6 +25,7 @@ function EditRow({ product, onSaved, onCancel }) {
     setError('')
     try {
       await adminApi.updateProduct(product.id, {
+        quantity: Number(form.quantity),
         price: Number(form.price),
         special_price: form.special_price === '' ? null : Number(form.special_price),
         status: form.status,
@@ -40,6 +42,18 @@ function EditRow({ product, onSaved, onCancel }) {
     <tr className="bg-slate-50">
       <td colSpan={6} className="px-5 py-4">
         <div className="flex flex-wrap items-end gap-3">
+          <div className="w-28">
+            <Field label="Stock">
+              <input
+                type="number"
+                min="0"
+                step="1"
+                value={form.quantity}
+                onChange={(e) => setForm({ ...form, quantity: e.target.value })}
+                className={inputClass}
+              />
+            </Field>
+          </div>
           <div className="w-32">
             <Field label="Price">
               <input
@@ -82,7 +96,7 @@ function EditRow({ product, onSaved, onCancel }) {
           </div>
         </div>
         <p className="mt-2 text-xs text-slate-400">
-          Stock is not editable here: quantities come from the shop till, which stays the source of truth.
+          Stock edits are a stopgap between scheduled POS syncs, which will overwrite this value.
         </p>
         <div className="mt-2">
           <Notice>{error}</Notice>

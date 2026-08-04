@@ -35,7 +35,7 @@ const patch = (path, body) => request(path, { method: 'PATCH', body: JSON.string
 const del = (path) => request(path, { method: 'DELETE' })
 
 export const adminApi = {
-  login: (email, password) => post('/auth/login', { email, password }),
+  login: (username, password) => post('/auth/login', { username, password }),
   logout: () => post('/auth/logout'),
   me: () => request('/auth/me'),
 

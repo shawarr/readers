@@ -4,7 +4,6 @@ import { api } from '../api'
 import ProductCard from './ProductCard'
 import ProductListItem from './ProductListItem'
 import Pagination from './Pagination'
-import PriceRangeFilter from './PriceRangeFilter'
 import QuickView from './QuickView'
 
 const SORTS = [
@@ -58,7 +57,6 @@ const selectClass =
 export default function ProductBrowser({ baseParams, heading, subheading, sidebarExtra, emptyState }) {
   const [searchParams, setSearchParams] = useSearchParams()
   const [data, setData] = useState(null)
-  const [bounds, setBounds] = useState(null)
   const [loading, setLoading] = useState(true)
   const [quickViewId, setQuickViewId] = useState(null)
   const [filtersOpen, setFiltersOpen] = useState(false)
@@ -69,8 +67,6 @@ export default function ProductBrowser({ baseParams, heading, subheading, sideba
   const view = searchParams.get('view') === 'list' ? 'list' : 'grid'
   const inStock = searchParams.get('in_stock') === '1'
   const onSale = searchParams.get('on_sale') === '1'
-  const minPrice = searchParams.get('min_price')
-  const maxPrice = searchParams.get('max_price')
 
   // Serialised so the effects below compare by value, not identity.
   const baseKey = JSON.stringify(baseParams)
@@ -79,8 +75,6 @@ export default function ProductBrowser({ baseParams, heading, subheading, sideba
     ...baseParams,
     in_stock: inStock || undefined,
     on_sale: onSale || undefined,
-    min_price: minPrice || undefined,
-    max_price: maxPrice || undefined,
   }
 
   useEffect(() => {
@@ -102,24 +96,7 @@ export default function ProductBrowser({ baseParams, heading, subheading, sideba
       cancelled = true
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [baseKey, sort, page, pageSize, inStock, onSale, minPrice, maxPrice])
-
-  // Price bounds ignore the active price filter, so the slider keeps its full scale.
-  useEffect(() => {
-    let cancelled = false
-    api
-      .facets({ ...baseParams, in_stock: inStock || undefined, on_sale: onSale || undefined })
-      .then((res) => {
-        if (!cancelled) setBounds({ min: res.min_price, max: res.max_price, sliderMax: res.slider_max })
-      })
-      .catch(() => {
-        if (!cancelled) setBounds(null)
-      })
-    return () => {
-      cancelled = true
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [baseKey, inStock, onSale])
+  }, [baseKey, sort, page, pageSize, inStock, onSale])
 
   function updateParams(changes) {
     const next = new URLSearchParams(searchParams)
@@ -135,17 +112,10 @@ export default function ProductBrowser({ baseParams, heading, subheading, sideba
   const activeFilters = [
     inStock && { key: 'in_stock', label: 'In stock only' },
     onSale && { key: 'on_sale', label: 'On sale' },
-    (minPrice || maxPrice) && {
-      key: 'price',
-      label: maxPrice
-        ? `Price ${minPrice || Math.floor(bounds?.min ?? 0)}-${maxPrice} JOD`
-        : `Price ${minPrice}+ JOD`,
-    },
   ].filter(Boolean)
 
   function clearFilter(key) {
-    if (key === 'price') updateParams({ min_price: null, max_price: null })
-    else updateParams({ [key]: null })
+    updateParams({ [key]: null })
   }
 
   const sortSelect = (
@@ -227,13 +197,6 @@ export default function ProductBrowser({ baseParams, heading, subheading, sideba
               </label>
             </div>
 
-            {bounds && (
-              <PriceRangeFilter
-                bounds={bounds}
-                value={{ min: minPrice ? Number(minPrice) : null, max: maxPrice ? Number(maxPrice) : null }}
-                onApply={({ min, max }) => updateParams({ min_price: min, max_price: max })}
-              />
-            )}
 
             <button
               onClick={() => setFiltersOpen(false)}

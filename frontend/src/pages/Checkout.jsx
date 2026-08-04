@@ -63,6 +63,8 @@ export default function Checkout() {
   const [couponError, setCouponError] = useState('')
 
   const [order, setOrder] = useState(null)
+  // Collapsed on phones so the form starts at the top of the screen.
+  const [summaryOpen, setSummaryOpen] = useState(false)
   const [placing, setPlacing] = useState(false)
   const [error, setError] = useState('')
 
@@ -225,7 +227,7 @@ export default function Checkout() {
     <form onSubmit={placeOrder} className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
       <h1 className="font-heading mb-5 text-xl text-brand-dark sm:mb-6 sm:text-2xl">Checkout</h1>
 
-      <div className="grid gap-8 lg:grid-cols-[1fr_360px] lg:items-start">
+      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[1fr_360px] lg:items-start lg:gap-8">
         <div className="space-y-6">
           {addresses.length > 0 && (
             <section className="rounded-lg border border-brand-dark/10 bg-white p-5">
@@ -364,8 +366,27 @@ export default function Checkout() {
           </section>
         </div>
 
-        <aside className="rounded-lg border border-brand-dark/10 bg-white p-5 lg:sticky lg:top-24">
-          <h2 className="font-heading text-lg text-brand-dark">Order Summary</h2>
+        <aside className="order-first rounded-lg border border-brand-dark/10 bg-white lg:order-none lg:sticky lg:top-24">
+          <button
+            type="button"
+            onClick={() => setSummaryOpen((v) => !v)}
+            aria-expanded={summaryOpen}
+            className="flex w-full items-center gap-3 p-4 text-left lg:hidden"
+          >
+            <span className="font-heading text-base text-brand-dark">Order Summary</span>
+            <span className="text-sm text-brand-dark/50">
+              ({cart.items.length} item{cart.items.length === 1 ? '' : 's'})
+            </span>
+            <span className="ml-auto font-heading text-base text-brand-dark">
+              {formatJOD(totals?.total ?? cart.subtotal)}
+            </span>
+            <span className={`text-brand-dark/40 transition-transform ${summaryOpen ? 'rotate-180' : ''}`}>
+              ▾
+            </span>
+          </button>
+
+          <div className={`px-5 pb-5 lg:block lg:pt-5 ${summaryOpen ? 'block' : 'hidden'}`}>
+          <h2 className="font-heading hidden text-lg text-brand-dark lg:block">Order Summary</h2>
 
           <ul className="mt-4 divide-y divide-brand-dark/10">
             {cart.items.map((item) => (
@@ -449,6 +470,7 @@ export default function Checkout() {
           <p className="mt-3 text-center text-xs text-brand-dark/40">
             No payment is taken online.
           </p>
+          </div>
         </aside>
       </div>
     </form>

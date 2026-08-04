@@ -115,7 +115,61 @@ export default function Compare() {
         </button>
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-brand-dark/10 bg-white">
+      {/* Phones get stacked cards. A 4-column table inside a 360px viewport is a
+          horizontal-scroll maze where you can never see two products at once. */}
+      <div className="space-y-4 md:hidden">
+        {products.map((p) => (
+          <div key={p.id} className="overflow-hidden rounded-lg border border-brand-dark/10 bg-white">
+            <div className="flex gap-3 border-b border-brand-dark/10 p-3">
+              <Link
+                to={`/product/${p.id}`}
+                className="h-24 w-16 shrink-0 overflow-hidden rounded border border-brand-dark/10 bg-white"
+              >
+                <BookCover src={p.image_url} title={p.title} className="h-full w-full" />
+              </Link>
+              <div className="min-w-0 flex-1">
+                <Link
+                  to={`/product/${p.id}`}
+                  className="font-heading text-sm leading-snug text-brand-dark line-clamp-3"
+                >
+                  {p.title}
+                </Link>
+                <div className="mt-1">{cellValue(p, 'price')}</div>
+              </div>
+              <button
+                onClick={() => remove(p.id)}
+                aria-label={`Remove ${p.title} from comparison`}
+                className="h-6 shrink-0 text-brand-dark/30"
+              >
+                ✕
+              </button>
+            </div>
+
+            <dl className="divide-y divide-brand-dark/5 text-sm">
+              {ROWS.filter((r) => r.key !== 'price').map((row) => (
+                <div key={row.key} className="flex gap-3 px-3 py-2">
+                  <dt className="w-28 shrink-0 text-xs font-semibold uppercase tracking-wide text-brand-dark/45">
+                    {row.label}
+                  </dt>
+                  <dd className="min-w-0 flex-1 break-words">{cellValue(p, row.key)}</dd>
+                </div>
+              ))}
+            </dl>
+
+            <div className="p-3">
+              <button
+                onClick={() => handleAdd(p)}
+                disabled={p.quantity <= 0}
+                className="w-full rounded-md bg-brand-red py-2.5 text-sm font-semibold text-white disabled:bg-brand-dark/20"
+              >
+                {addedId === p.id ? 'Added ✓' : p.quantity <= 0 ? 'Unavailable' : 'Add to Cart'}
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="hidden overflow-x-auto rounded-lg border border-brand-dark/10 bg-white md:block">
         <table className="w-full min-w-[640px] border-collapse text-sm">
           <thead>
             <tr>

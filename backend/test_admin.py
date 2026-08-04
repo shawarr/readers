@@ -33,7 +33,7 @@ def staff_accounts(db):
 @pytest.fixture
 def staff(client, staff_accounts):
     """A client logged in as ordinary staff."""
-    res = client.post("/api/admin/auth/login", json={"email": "clerk@readers.jo", "password": STAFF_PW})
+    res = client.post("/api/admin/auth/login", json={"username": "clerk@readers.jo", "password": STAFF_PW})
     assert res.status_code == 200
     return client
 
@@ -41,7 +41,7 @@ def staff(client, staff_accounts):
 @pytest.fixture
 def owner(client, staff_accounts):
     """A client logged in as an administrator."""
-    res = client.post("/api/admin/auth/login", json={"email": "owner@readers.jo", "password": ADMIN_PW})
+    res = client.post("/api/admin/auth/login", json={"username": "owner@readers.jo", "password": ADMIN_PW})
     assert res.status_code == 200
     return client
 
@@ -70,7 +70,7 @@ def place_order(c, product_id=10, qty=1):
 def test_login_and_me(client, staff_accounts):
     assert client.get("/api/admin/auth/me").status_code == 401
 
-    res = client.post("/api/admin/auth/login", json={"email": "clerk@readers.jo", "password": STAFF_PW})
+    res = client.post("/api/admin/auth/login", json={"username": "clerk@readers.jo", "password": STAFF_PW})
     assert res.status_code == 200
     assert res.json()["role"] == "staff"
 
@@ -81,14 +81,14 @@ def test_login_and_me(client, staff_accounts):
 
 
 def test_login_rejects_bad_password(client, staff_accounts):
-    res = client.post("/api/admin/auth/login", json={"email": "clerk@readers.jo", "password": "nope"})
+    res = client.post("/api/admin/auth/login", json={"username": "clerk@readers.jo", "password": "nope"})
     assert res.status_code == 401
 
 
 def test_deactivated_staff_cannot_log_in(client, staff_accounts, db):
     db.query(models.StaffUser).filter_by(email="clerk@readers.jo").update({"active": False})
     db.commit()
-    res = client.post("/api/admin/auth/login", json={"email": "clerk@readers.jo", "password": STAFF_PW})
+    res = client.post("/api/admin/auth/login", json={"username": "clerk@readers.jo", "password": STAFF_PW})
     assert res.status_code == 401
 
 
@@ -132,26 +132,26 @@ def test_staff_role_cannot_use_admin_only_routes(staff):
     assert staff.get("/api/admin/staff").status_code == 403
     assert staff.post(
         "/api/admin/staff",
-        json={"name": "New", "email": "new@readers.jo", "password": "password123"},
+        json={"name": "New", "username": "new@readers.jo", "password": "password123"},
     ).status_code == 403
 
 
 def test_admin_can_create_staff(owner):
     res = owner.post(
         "/api/admin/staff",
-        json={"name": "New Clerk", "email": "new@readers.jo", "password": "password123", "role": "staff"},
+        json={"name": "New Clerk", "username": "new@readers.jo", "password": "password123", "role": "staff"},
     )
     assert res.status_code == 201
     assert res.json()["role"] == "staff"
     assert owner.post(
         "/api/admin/staff",
-        json={"name": "Dup", "email": "new@readers.jo", "password": "password123"},
+        json={"name": "Dup", "username": "new@readers.jo", "password": "password123"},
     ).status_code == 400
 
 
 def test_staff_session_is_separate_from_customer_session(client, staff_accounts):
     """Logging out of the storefront must not log staff out, and vice versa."""
-    client.post("/api/admin/auth/login", json={"email": "clerk@readers.jo", "password": STAFF_PW})
+    client.post("/api/admin/auth/login", json={"username": "clerk@readers.jo", "password": STAFF_PW})
     client.post(
         "/api/auth/register",
         json={"name": "Shopper", "email": "shopper@example.com", "password": "secret123"},
@@ -377,14 +377,26 @@ def test_offer_price_must_be_below_regular_price(staff):
     assert staff.patch("/api/admin/products/10", json={"special_price": 3}).status_code == 200
 
 
-def test_product_update_cannot_write_stock(staff, db):
-    """quantity is not an accepted field, so a POS-owned value cannot be clobbered."""
-    before = db.query(models.Product).filter_by(id=10).first().quantity
-    staff.patch("/api/admin/products/10", json={"quantity": 999, "price": 6})
+def test_product_update_writes_stock(staff, db):
+    """Staff can correct stock between scheduled POS syncs."""
+    res = staff.patch("/api/admin/products/10", json={"quantity": 42, "price": 6})
+    assert res.status_code == 200
+    assert res.json()["quantity"] == 42
     db.expire_all()
     after = db.query(models.Product).filter_by(id=10).first()
-    assert after.quantity == before
+    assert after.quantity == 42
     assert after.price == 6
+
+
+def test_stock_edit_changes_storefront_availability(staff):
+    """Setting a sold-out title back in stock makes it purchasable again."""
+    assert staff.post("/api/cart/items", json={"product_id": 12, "qty": 1}).status_code == 400
+    staff.patch("/api/admin/products/12", json={"quantity": 5})
+    assert staff.post("/api/cart/items", json={"product_id": 12, "qty": 1}).status_code == 200
+
+
+def test_stock_cannot_go_negative(staff):
+    assert staff.patch("/api/admin/products/10", json={"quantity": -1}).status_code == 422
 
 
 def test_disabling_a_product_hides_it_from_the_storefront(staff):
@@ -404,7 +416,7 @@ def test_customer_list_includes_order_totals(client, staff_accounts):
     place_order(client)
     client.post("/api/auth/logout")
 
-    client.post("/api/admin/auth/login", json={"email": "clerk@readers.jo", "password": STAFF_PW})
+    client.post("/api/admin/auth/login", json={"username": "clerk@readers.jo", "password": STAFF_PW})
     rows = client.get("/api/admin/customers").json()
     assert len(rows) == 1
     assert rows[0]["order_count"] == 1

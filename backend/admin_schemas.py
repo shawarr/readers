@@ -4,14 +4,15 @@ from pydantic import BaseModel, EmailStr, Field
 
 
 class StaffLogin(BaseModel):
-    email: EmailStr
+    # A plain identifier, not an email: staff sign in with a short username.
+    username: str = Field(min_length=2, max_length=128)
     password: str
 
 
 class StaffOut(BaseModel):
     id: int
     name: str
-    email: str
+    email: str  # the login identifier; may be a username rather than an address
     role: str
 
     class Config:
@@ -20,8 +21,8 @@ class StaffOut(BaseModel):
 
 class StaffCreate(BaseModel):
     name: str = Field(min_length=2, max_length=64)
-    email: EmailStr
-    password: str = Field(min_length=8, max_length=128)
+    username: str = Field(min_length=2, max_length=128)
+    password: str = Field(min_length=5, max_length=128)
     role: str = "staff"
 
 
@@ -182,9 +183,11 @@ class AdminProductListOut(BaseModel):
 
 
 class ProductUpdateIn(BaseModel):
-    """Stock is intentionally absent: the POS owns quantity, and letting the admin
-    write it would create a second source of truth for the same shelf."""
+    """Stock is editable here. A scheduled job syncs quantities from the shop's
+    POS, so manual edits are a stopgap between runs rather than the primary
+    source of truth."""
 
+    quantity: int | None = Field(default=None, ge=0)
     price: float | None = Field(default=None, ge=0)
     special_price: float | None = Field(default=None, ge=0)
     status: bool | None = None
