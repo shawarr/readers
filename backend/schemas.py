@@ -228,6 +228,7 @@ class CheckoutIn(BaseModel):
     shipping_method: str = "amman"
     payment_method: str = "cod"
     comment: str | None = Field(default=None, max_length=1000)
+    special_requests: str | None = Field(default=None, max_length=2000)
     coupon_code: str | None = None
     newsletter: bool = False
 
@@ -253,6 +254,8 @@ class OrderOut(BaseModel):
     discount: float = 0.0
     shipping_method: str | None = None
     payment_method: str | None = None
+    comment: str | None = None
+    special_requests: str | None = None
     first_name: str | None = None
     last_name: str | None = None
     address_1: str | None = None

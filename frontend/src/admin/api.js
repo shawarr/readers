@@ -1,8 +1,10 @@
 const BASE = '/api/admin'
 
 function qs(params = {}) {
+  // `false` is kept deliberately: filters like `approved=false` are meaningful
+  // here, and dropping them silently turns "awaiting moderation" into "all".
   const clean = Object.fromEntries(
-    Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '' && v !== false)
+    Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')
   )
   const s = new URLSearchParams(clean).toString()
   return s ? `?${s}` : ''
@@ -47,6 +49,7 @@ export const adminApi = {
   orders: (params) => request(`/orders${qs(params)}`),
   order: (id) => request(`/orders/${id}`),
   setOrderStatus: (id, status, note) => patch(`/orders/${id}/status`, { status, note }),
+  addOrderNote: (id, note) => post(`/orders/${id}/notes`, { note }),
 
   reviews: (params) => request(`/reviews${qs(params)}`),
   moderateReview: (id, approved) => patch(`/reviews/${id}`, { approved }),

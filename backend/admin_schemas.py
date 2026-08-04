@@ -50,6 +50,22 @@ class AdminOrderItemOut(BaseModel):
     title: str
     price: float
     qty: int
+    # Resolved from the catalogue so the picker has a cover, shelf location hints
+    # and current stock without opening another tab.
+    isbn: str | None = None
+    author: str | None = None
+    image_url: str | None = None
+    current_quantity: int | None = None
+
+    class Config:
+        from_attributes = True
+
+
+class OrderHistoryOut(BaseModel):
+    action: str
+    detail: str | None
+    staff_name: str | None
+    created_at: datetime
 
     class Config:
         from_attributes = True
@@ -72,6 +88,9 @@ class AdminOrderOut(BaseModel):
     shipping_method: str | None
     payment_method: str | None
     item_count: int = 0
+    # Flagged in the list so staff can spot orders needing attention before
+    # opening them.
+    has_special_requests: bool = False
 
     class Config:
         from_attributes = True
@@ -84,8 +103,12 @@ class AdminOrderDetailOut(AdminOrderOut):
     postcode: str | None = None
     country: str | None = None
     comment: str | None = None
+    special_requests: str | None = None
     user_id: int | None = None
     items: list[AdminOrderItemOut] = []
+    history: list[OrderHistoryOut] = []
+    customer_order_count: int = 0
+    customer_total_spent: float = 0.0
 
 
 class AdminOrderListOut(BaseModel):
@@ -93,6 +116,10 @@ class AdminOrderListOut(BaseModel):
     total: int
     page: int
     pages: int
+
+
+class OrderNoteIn(BaseModel):
+    note: str = Field(min_length=1, max_length=1000)
 
 
 class OrderStatusIn(BaseModel):

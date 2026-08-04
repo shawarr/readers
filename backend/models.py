@@ -170,7 +170,11 @@ class Order(Base):
 
     shipping_method = Column(String, nullable=True)
     payment_method = Column(String, nullable=True)
+    # Two distinct free-text fields: `comment` is logistics for the courier,
+    # `special_requests` is something staff must action while picking the order
+    # (gift wrapping, a specific edition, hold for collection).
     comment = Column(Text, nullable=True)
+    special_requests = Column(Text, nullable=True)
 
     subtotal = Column(Float, default=0.0)
     shipping_cost = Column(Float, default=0.0)

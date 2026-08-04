@@ -261,6 +261,86 @@ def test_status_change_does_not_touch_stock(staff, db):
     assert db.query(models.Product).filter_by(id=10).first().quantity == 10
 
 
+def test_special_requests_reach_the_admin(staff):
+    staff.post("/api/cart/items", json={"product_id": 10, "qty": 1})
+    order_id = staff.post(
+        "/api/checkout",
+        json={**CHECKOUT, "special_requests": "Please gift wrap in plain paper.", "comment": "Ring the top bell."},
+    ).json()["id"]
+
+    detail = staff.get(f"/api/admin/orders/{order_id}").json()
+    assert detail["special_requests"] == "Please gift wrap in plain paper."
+    assert detail["comment"] == "Ring the top bell."
+    assert detail["has_special_requests"] is True
+
+    # Flagged in the list too, so staff spot it before opening the order.
+    listing = staff.get("/api/admin/orders").json()
+    assert listing["items"][0]["has_special_requests"] is True
+
+
+def test_orders_without_requests_are_not_flagged(staff):
+    place_order(staff)
+    assert staff.get("/api/admin/orders").json()["items"][0]["has_special_requests"] is False
+    assert staff.get(f"/api/admin/orders/1").json()["special_requests"] is None
+
+
+def test_customer_sees_their_own_special_requests(staff):
+    staff.post("/api/cart/items", json={"product_id": 10, "qty": 1})
+    order_id = staff.post(
+        "/api/checkout", json={**CHECKOUT, "special_requests": "Signed copy if possible."}
+    ).json()["id"]
+    assert staff.get(f"/api/orders/{order_id}").json()["special_requests"] == "Signed copy if possible."
+
+
+def test_order_detail_carries_history_and_item_context(staff):
+    order_id = place_order(staff, qty=2)
+
+    staff.patch(f"/api/admin/orders/{order_id}/status", json={"status": "confirmed", "note": "stock checked"})
+    detail = staff.get(f"/api/admin/orders/{order_id}").json()
+
+    # History reads oldest-first as a narrative of what staff did.
+    assert len(detail["history"]) == 1
+    assert detail["history"][0]["action"] == "status_change"
+    assert "placed -> confirmed" in detail["history"][0]["detail"]
+    assert detail["history"][0]["staff_name"] == "Clerk"
+
+    # Each line resolves back to the catalogue for the picker.
+    item = detail["items"][0]
+    assert item["isbn"] == "1111111111"
+    assert item["author"] == "A. Writer"
+    assert item["current_quantity"] == 10
+
+
+def test_order_detail_reports_customer_lifetime_value(staff):
+    place_order(staff)
+    order_id = place_order(staff, product_id=11)
+    detail = staff.get(f"/api/admin/orders/{order_id}").json()
+    # Both orders share an email, so the guest is recognised across them.
+    assert detail["customer_order_count"] == 2
+    assert detail["customer_total_spent"] == 25.0
+
+
+def test_cancelled_orders_are_excluded_from_lifetime_value(staff):
+    first = place_order(staff)
+    staff.patch(f"/api/admin/orders/{first}/status", json={"status": "cancelled"})
+    order_id = place_order(staff, product_id=11)
+    assert staff.get(f"/api/admin/orders/{order_id}").json()["customer_total_spent"] == 20.0
+
+
+def test_staff_can_add_a_note_without_changing_status(staff):
+    order_id = place_order(staff)
+    res = staff.post(f"/api/admin/orders/{order_id}/notes", json={"note": "Called to confirm the address."})
+    assert res.status_code == 201
+    assert res.json()["status"] == "placed"
+
+    history = res.json()["history"]
+    assert history[-1]["action"] == "note"
+    assert history[-1]["detail"] == "Called to confirm the address."
+
+    assert staff.post(f"/api/admin/orders/{order_id}/notes", json={"note": ""}).status_code == 422
+    assert staff.post("/api/admin/orders/9999/notes", json={"note": "x"}).status_code == 404
+
+
 # ---------- review moderation ----------
 
 

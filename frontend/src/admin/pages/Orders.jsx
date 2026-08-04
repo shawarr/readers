@@ -88,6 +88,14 @@ export default function Orders({ onAuthError }) {
                       <Link to={`/admin/orders/${o.id}`} className="font-semibold text-slate-900 hover:text-brand-red">
                         #{o.id}
                       </Link>
+                      {o.has_special_requests && (
+                        <span
+                          title="Has special requests"
+                          className="ml-1.5 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800"
+                        >
+                          Req
+                        </span>
+                      )}
                     </td>
                     <td className="whitespace-nowrap px-5 py-3 text-slate-500">{formatDate(o.created_at)}</td>
                     <td className="px-5 py-3">

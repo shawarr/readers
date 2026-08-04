@@ -1,23 +1,16 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { adminApi, formatDate, formatJOD, NEXT_STATUS, STATUS_LABELS, statusStyle } from '../api'
-import { Badge, Button, Card, Loading, Notice } from '../ui'
+import { Badge, Button, Card, Loading, Notice, inputClass } from '../ui'
 import { PageHeader } from '../AdminApp'
 
 const FLOW = ['placed', 'confirmed', 'ready', 'out_for_delivery', 'completed']
 
-function Timeline({ status }) {
-  const cancelled = status === 'cancelled'
-  const currentIndex = FLOW.indexOf(status)
-
-  if (cancelled) {
-    return (
-      <div className="rounded-lg bg-slate-100 px-4 py-3 text-sm text-slate-600">
-        This order was cancelled.
-      </div>
-    )
+function Progress({ status }) {
+  if (status === 'cancelled') {
+    return <div className="rounded-lg bg-slate-100 px-4 py-3 text-sm text-slate-600">This order was cancelled.</div>
   }
-
+  const currentIndex = FLOW.indexOf(status)
   return (
     <ol className="flex flex-wrap gap-x-1 gap-y-2">
       {FLOW.map((step, i) => {
@@ -40,12 +33,22 @@ function Timeline({ status }) {
   )
 }
 
+function Row({ label, children }) {
+  return (
+    <div className="flex gap-4 py-1.5">
+      <dt className="w-32 shrink-0 text-xs font-semibold uppercase tracking-wide text-slate-400">{label}</dt>
+      <dd className="min-w-0 flex-1 break-words text-slate-800">{children || <span className="text-slate-300">-</span>}</dd>
+    </div>
+  )
+}
+
 export default function OrderDetail({ onAuthError }) {
   const { id } = useParams()
   const [order, setOrder] = useState(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
+  const [staffNote, setStaffNote] = useState('')
 
   const load = useCallback(() => {
     adminApi
@@ -72,11 +75,25 @@ export default function OrderDetail({ onAuthError }) {
     }
   }
 
-  if (!order) {
-    return error ? <Notice>{error}</Notice> : <Loading />
+  async function saveNote(e) {
+    e.preventDefault()
+    if (!staffNote.trim()) return
+    setBusy(true)
+    setError('')
+    try {
+      setOrder(await adminApi.addOrderNote(id, staffNote.trim()))
+      setStaffNote('')
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
   }
 
+  if (!order) return error ? <Notice>{error}</Notice> : <Loading />
+
   const next = NEXT_STATUS[order.status] || []
+  const returning = order.customer_order_count > 1
 
   return (
     <>
@@ -85,7 +102,10 @@ export default function OrderDetail({ onAuthError }) {
         subtitle={`Placed ${formatDate(order.created_at, true)}`}
         action={
           <div className="flex gap-2">
-            <Link to="/admin/orders" className="rounded-lg border border-slate-300 px-3.5 py-2 text-sm font-semibold text-slate-700 hover:border-slate-400">
+            <Link
+              to="/admin/orders"
+              className="rounded-lg border border-slate-300 px-3.5 py-2 text-sm font-semibold text-slate-700 hover:border-slate-400"
+            >
               Back
             </Link>
             <Button variant="primary" onClick={() => window.print()}>
@@ -95,48 +115,77 @@ export default function OrderDetail({ onAuthError }) {
         }
       />
 
-      <div className="grid gap-5 p-5 lg:grid-cols-[1fr_320px] lg:items-start">
+      <div className="grid gap-5 p-5 lg:grid-cols-[1fr_340px] lg:items-start">
         <div className="space-y-5">
-          <Card title="Items to pick">
-            <table className="w-full border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  <th className="px-5 py-3">Qty</th>
-                  <th className="px-5 py-3">Title</th>
-                  <th className="px-5 py-3 text-right">Price</th>
-                  <th className="px-5 py-3 text-right">Line</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {order.items.map((item, i) => (
-                  <tr key={i}>
-                    <td className="px-5 py-3">
-                      <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-md bg-slate-900 px-2 text-sm font-bold text-white">
-                        {item.qty}
-                      </span>
-                    </td>
-                    <td className="px-5 py-3 text-slate-800">
-                      {item.product_id ? (
-                        <a
-                          href={`/product/${item.product_id}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="hover:text-brand-red"
-                        >
-                          {item.title}
-                        </a>
-                      ) : (
-                        item.title
-                      )}
-                    </td>
-                    <td className="px-5 py-3 text-right text-slate-500">{formatJOD(item.price)}</td>
-                    <td className="px-5 py-3 text-right font-semibold text-slate-900">
-                      {formatJOD(item.price * item.qty)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          {/* Requests come first: they change how the order gets picked. */}
+          {order.special_requests && (
+            <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-5">
+              <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-amber-900">
+                <span aria-hidden="true">★</span> Special requests
+              </h2>
+              <p className="mt-2 whitespace-pre-line text-[15px] leading-relaxed text-amber-950">
+                {order.special_requests}
+              </p>
+            </div>
+          )}
+
+          <Card title={`Items to pick (${order.item_count})`}>
+            <ul className="divide-y divide-slate-100">
+              {order.items.map((item, i) => (
+                <li key={i} className="flex gap-4 px-5 py-4">
+                  <span className="flex h-8 min-w-8 shrink-0 items-center justify-center rounded-md bg-slate-900 px-2 text-sm font-bold text-white">
+                    {item.qty}
+                  </span>
+                  {item.image_url && (
+                    <img
+                      src={item.image_url}
+                      alt=""
+                      className="h-16 w-12 shrink-0 rounded border border-slate-200 bg-white object-contain"
+                    />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    {item.product_id ? (
+                      <a
+                        href={`/product/${item.product_id}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-slate-900 hover:text-brand-red"
+                      >
+                        {item.title}
+                      </a>
+                    ) : (
+                      <span className="text-slate-900">{item.title}</span>
+                    )}
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {item.author && <span>{item.author}</span>}
+                      {item.author && item.isbn && <span className="px-1.5">·</span>}
+                      {item.isbn && <span className="font-mono">{item.isbn}</span>}
+                    </p>
+                    {item.current_quantity !== null && item.current_quantity !== undefined && (
+                      <p
+                        className={`mt-1 text-xs font-semibold ${
+                          item.current_quantity <= 0
+                            ? 'text-brand-red'
+                            : item.current_quantity < item.qty
+                              ? 'text-amber-600'
+                              : 'text-slate-400'
+                        }`}
+                      >
+                        {item.current_quantity <= 0
+                          ? 'Shows as out of stock'
+                          : item.current_quantity < item.qty
+                            ? `Only ${item.current_quantity} on the system, ${item.qty} ordered`
+                            : `${item.current_quantity} on the system`}
+                      </p>
+                    )}
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <p className="font-semibold text-slate-900">{formatJOD(item.price * item.qty)}</p>
+                    <p className="text-xs text-slate-400">{formatJOD(item.price)} each</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
 
             <dl className="space-y-1.5 border-t border-slate-200 px-5 py-4 text-sm">
               <div className="flex justify-between text-slate-600">
@@ -154,31 +203,78 @@ export default function OrderDetail({ onAuthError }) {
                 <dd>{order.shipping_cost > 0 ? formatJOD(order.shipping_cost) : 'Free'}</dd>
               </div>
               <div className="flex justify-between border-t border-slate-200 pt-2 text-base font-semibold text-slate-900">
-                <dt>To collect</dt>
+                <dt>To collect on delivery</dt>
                 <dd>{formatJOD(order.total)}</dd>
               </div>
             </dl>
           </Card>
 
-          {order.comment && (
-            <Card title="Customer note">
-              <p className="px-5 py-4 text-sm text-slate-700">{order.comment}</p>
-            </Card>
-          )}
+          <Card title="Order details">
+            <dl className="px-5 py-4 text-sm">
+              <Row label="Placed">{formatDate(order.created_at, true)}</Row>
+              <Row label="Status">
+                <Badge className={statusStyle(order.status)}>{STATUS_LABELS[order.status]}</Badge>
+              </Row>
+              <Row label="Delivery">{order.shipping_method}</Row>
+              <Row label="Payment">{order.payment_method}</Row>
+              <Row label="Delivery notes">{order.comment}</Row>
+              <Row label="Account">
+                {order.user_id ? `Registered customer #${order.user_id}` : 'Guest checkout'}
+              </Row>
+            </dl>
+          </Card>
+
+          <Card title="History">
+            {order.history.length === 0 ? (
+              <p className="px-5 py-6 text-sm text-slate-400">
+                Nothing recorded yet. Status changes and notes appear here.
+              </p>
+            ) : (
+              <ol className="divide-y divide-slate-100">
+                {order.history.map((h, i) => (
+                  <li key={i} className="flex gap-3 px-5 py-3">
+                    <span
+                      className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
+                        h.action === 'note' ? 'bg-slate-300' : 'bg-slate-900'
+                      }`}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="break-words text-sm text-slate-800">{h.detail || h.action}</p>
+                      <p className="mt-0.5 text-xs text-slate-400">
+                        {h.staff_name} · {formatDate(h.created_at, true)}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            )}
+
+            <form onSubmit={saveNote} className="flex gap-2 border-t border-slate-200 p-4">
+              <input
+                value={staffNote}
+                onChange={(e) => setStaffNote(e.target.value)}
+                placeholder="Add a note (e.g. what you did about a request)"
+                className={inputClass}
+              />
+              <Button type="submit" disabled={busy || !staffNote.trim()}>
+                Add
+              </Button>
+            </form>
+          </Card>
         </div>
 
         <div className="space-y-5 print:hidden">
-          <Card title="Status">
+          <Card title="Move this order on">
             <div className="space-y-4 p-5">
-              <Timeline status={order.status} />
+              <Progress status={order.status} />
 
               {next.length > 0 ? (
                 <>
                   <input
                     value={note}
                     onChange={(e) => setNote(e.target.value)}
-                    placeholder="Optional note for the log"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-slate-500"
+                    placeholder="Optional note for the history"
+                    className={inputClass}
                   />
                   <div className="flex flex-wrap gap-2">
                     {next.map((status) => (
@@ -203,19 +299,19 @@ export default function OrderDetail({ onAuthError }) {
             </div>
           </Card>
 
-          <Card title="Deliver to">
+          <Card title="Customer">
             <div className="space-y-3 p-5 text-sm">
-              <p className="font-semibold text-slate-900">
-                {order.first_name} {order.last_name}
-              </p>
-              <p className="leading-relaxed text-slate-600">
-                {order.address_1}
-                {order.address_2 ? <><br />{order.address_2}</> : null}
-                <br />
-                {[order.area, order.city, order.postcode].filter(Boolean).join(', ')}
-                <br />
-                {order.country}
-              </p>
+              <div>
+                <p className="font-semibold text-slate-900">
+                  {order.first_name} {order.last_name}
+                </p>
+                {returning && (
+                  <span className="mt-1 inline-block rounded-full bg-green-100 px-2 py-0.5 text-[11px] font-semibold text-green-800">
+                    Returning · {order.customer_order_count} orders · {formatJOD(order.customer_total_spent)}
+                  </span>
+                )}
+              </div>
+
               <div className="space-y-1 border-t border-slate-200 pt-3">
                 <a href={`tel:${order.telephone}`} className="block font-medium text-slate-900 hover:text-brand-red">
                   {order.telephone}
@@ -224,22 +320,39 @@ export default function OrderDetail({ onAuthError }) {
                   {order.email}
                 </a>
               </div>
-              <div className="border-t border-slate-200 pt-3 text-slate-600">
-                <p>{order.shipping_method}</p>
-                <p className="font-semibold text-slate-900">{order.payment_method}</p>
+
+              <div className="border-t border-slate-200 pt-3">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Deliver to</p>
+                <p className="mt-1 leading-relaxed text-slate-700">
+                  {order.address_1}
+                  {order.address_2 ? <><br />{order.address_2}</> : null}
+                  <br />
+                  {[order.area, order.city, order.postcode].filter(Boolean).join(', ')}
+                  <br />
+                  {order.country}
+                </p>
               </div>
-              <Badge className={statusStyle(order.status)}>{STATUS_LABELS[order.status]}</Badge>
             </div>
           </Card>
         </div>
       </div>
 
-      {/* Printed sheet the picker carries; screen-only chrome is hidden above. */}
+      {/* Printed sheet the picker carries. */}
       <div className="hidden px-5 pb-8 print:block">
+        {order.special_requests && (
+          <p className="mb-2 border-2 border-black p-2 text-sm">
+            <strong>SPECIAL REQUESTS:</strong> {order.special_requests}
+          </p>
+        )}
         <p className="text-sm">
           <strong>Deliver to:</strong> {order.first_name} {order.last_name}, {order.address_1},{' '}
           {[order.area, order.city].filter(Boolean).join(', ')} · {order.telephone}
         </p>
+        {order.comment && (
+          <p className="mt-1 text-sm">
+            <strong>Delivery notes:</strong> {order.comment}
+          </p>
+        )}
         <p className="mt-1 text-sm">
           <strong>{order.shipping_method}</strong> · {order.payment_method} ·{' '}
           <strong>Collect {formatJOD(order.total)}</strong>

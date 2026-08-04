@@ -43,6 +43,7 @@ NEW_COLUMNS = {
         ("shipping_method", "VARCHAR"),
         ("payment_method", "VARCHAR"),
         ("comment", "TEXT"),
+        ("special_requests", "TEXT"),
         ("subtotal", "FLOAT DEFAULT 0"),
         ("shipping_cost", "FLOAT DEFAULT 0"),
         ("discount", "FLOAT DEFAULT 0"),

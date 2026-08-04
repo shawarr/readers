@@ -798,6 +798,7 @@ def checkout(
         shipping_method=SHIPPING_METHODS[body.shipping_method]["name"],
         payment_method=PAYMENT_METHODS[body.payment_method]["name"],
         comment=body.comment,
+        special_requests=body.special_requests,
         subtotal=totals.subtotal,
         shipping_cost=totals.shipping_cost,
         discount=totals.discount,

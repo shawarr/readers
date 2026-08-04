@@ -85,6 +85,27 @@ export default function OrderDetail() {
         </div>
       </div>
 
+      {(order.special_requests || order.comment) && (
+        <div className="mt-4 space-y-3">
+          {order.special_requests && (
+            <div className="rounded-lg border border-brand-gold/40 bg-brand-gold/10 p-4">
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-brand-dark/60">
+                Your special requests
+              </h2>
+              <p className="mt-1.5 whitespace-pre-line text-sm text-brand-dark/85">{order.special_requests}</p>
+            </div>
+          )}
+          {order.comment && (
+            <div className="rounded-lg border border-brand-dark/10 bg-white p-4">
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-brand-dark/50">
+                Delivery notes
+              </h2>
+              <p className="mt-1.5 whitespace-pre-line text-sm text-brand-dark/75">{order.comment}</p>
+            </div>
+          )}
+        </div>
+      )}
+
       <div className="mt-4 rounded-lg border border-brand-dark/10 bg-white p-5">
         <h2 className="font-heading text-lg text-brand-dark">Items</h2>
         <ul className="mt-3 divide-y divide-brand-dark/10">

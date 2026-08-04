@@ -210,6 +210,65 @@ def dashboard(db: Session = Depends(get_db), _: models.StaffUser = Depends(requi
 def _order_out(order: models.Order) -> s.AdminOrderOut:
     data = s.AdminOrderOut.model_validate(order)
     data.item_count = sum(i.qty for i in order.items)
+    data.has_special_requests = bool((order.special_requests or "").strip())
+    return data
+
+
+def _order_detail(db: Session, order: models.Order) -> s.AdminOrderDetailOut:
+    data = s.AdminOrderDetailOut.model_validate(order)
+    data.item_count = sum(i.qty for i in order.items)
+    data.has_special_requests = bool((order.special_requests or "").strip())
+
+    # Join each line back to the catalogue so the picker sees ISBN, author and
+    # what is currently on the shelf without opening the product page.
+    product_ids = [i.product_id for i in order.items if i.product_id]
+    catalogue = {
+        p.id: p
+        for p in (
+            db.query(models.Product).filter(models.Product.id.in_(product_ids)).all()
+            if product_ids
+            else []
+        )
+    }
+    items = []
+    for line in order.items:
+        row = s.AdminOrderItemOut.model_validate(line)
+        product = catalogue.get(line.product_id)
+        if product:
+            row.isbn = product.isbn
+            row.author = product.author
+            row.image_url = product.image_url
+            row.current_quantity = product.quantity
+        items.append(row)
+    data.items = items
+
+    # Everything staff have done to this order, oldest first so it reads as a story.
+    data.history = [
+        s.OrderHistoryOut.model_validate(entry)
+        for entry in db.query(models.AuditLog)
+        .filter_by(entity_type="order", entity_id=str(order.id))
+        .order_by(models.AuditLog.created_at.asc())
+        .all()
+    ]
+
+    # Lifetime value for this customer, matched on account where there is one and
+    # otherwise on email, since guests place most orders.
+    if order.user_id:
+        history_filter = models.Order.user_id == order.user_id
+    elif order.email:
+        history_filter = models.Order.email == order.email
+    else:
+        history_filter = None
+
+    if history_filter is not None:
+        stats = (
+            db.query(func.count(models.Order.id), func.coalesce(func.sum(models.Order.total), 0.0))
+            .filter(history_filter, models.Order.status != "cancelled")
+            .one()
+        )
+        data.customer_order_count = int(stats[0] or 0)
+        data.customer_total_spent = round(float(stats[1] or 0), 2)
+
     return data
 
 
@@ -258,10 +317,7 @@ def get_order(
     order = db.query(models.Order).filter_by(id=order_id).first()
     if not order:
         raise HTTPException(404, "Order not found")
-    data = s.AdminOrderDetailOut.model_validate(order)
-    data.item_count = sum(i.qty for i in order.items)
-    data.items = [s.AdminOrderItemOut.model_validate(i) for i in order.items]
-    return data
+    return _order_detail(db, order)
 
 
 @router.patch("/orders/{order_id}/status", response_model=s.AdminOrderDetailOut)
@@ -287,11 +343,24 @@ def update_order_status(
     audit(db, staff, "status_change", "order", order.id, f"{current} -> {body.status}" + (f": {body.note}" if body.note else ""))
     db.commit()
     db.refresh(order)
+    return _order_detail(db, order)
 
-    data = s.AdminOrderDetailOut.model_validate(order)
-    data.item_count = sum(i.qty for i in order.items)
-    data.items = [s.AdminOrderItemOut.model_validate(i) for i in order.items]
-    return data
+
+@router.post("/orders/{order_id}/notes", response_model=s.AdminOrderDetailOut, status_code=201)
+def add_order_note(
+    order_id: int,
+    body: s.OrderNoteIn,
+    db: Session = Depends(get_db),
+    staff: models.StaffUser = Depends(require_staff),
+):
+    """Append a staff note to the order's history without changing its status."""
+    order = db.query(models.Order).filter_by(id=order_id).first()
+    if not order:
+        raise HTTPException(404, "Order not found")
+    audit(db, staff, "note", "order", order.id, body.note.strip())
+    db.commit()
+    db.refresh(order)
+    return _order_detail(db, order)
 
 
 # ---------- review moderation ----------

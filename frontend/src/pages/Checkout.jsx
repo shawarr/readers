@@ -47,6 +47,7 @@ const EMPTY_FORM = {
   shipping_method: 'amman',
   payment_method: 'cod',
   comment: '',
+  special_requests: '',
   newsletter: false,
 }
 
@@ -342,13 +343,29 @@ export default function Checkout() {
               ))}
             </div>
 
-            <div className="mt-4">
-              <Field label="Order notes (optional)">
+            <div className="mt-4 space-y-4">
+              <Field label="Special requests (optional)">
                 <textarea
                   rows={3}
+                  maxLength={2000}
+                  value={form.special_requests}
+                  onChange={(e) => set({ special_requests: e.target.value })}
+                  placeholder="Gift wrapping, a dedication, a particular edition, hold it for someone to collect…"
+                  className={`${inputClass} resize-y`}
+                />
+                <span className="mt-1 block text-xs text-brand-dark/45">
+                  Anything you&rsquo;d like our booksellers to do with this order. We&rsquo;ll read every one
+                  and call you if we have a question.
+                </span>
+              </Field>
+
+              <Field label="Delivery notes (optional)">
+                <textarea
+                  rows={2}
+                  maxLength={1000}
                   value={form.comment}
                   onChange={(e) => set({ comment: e.target.value })}
-                  placeholder="Anything we should know about your delivery?"
+                  placeholder="Building entrance, floor, best time to call…"
                   className={`${inputClass} resize-y`}
                 />
               </Field>
