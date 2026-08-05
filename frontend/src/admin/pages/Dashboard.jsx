@@ -67,7 +67,14 @@ export default function Dashboard({ onAuthError }) {
             />
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+            <Stat
+              label="Special orders"
+              value={data.pending_special_requests}
+              hint="Titles to source"
+              to="/admin/special-orders"
+              tone={data.pending_special_requests > 0 ? 'warn' : 'default'}
+            />
             <Stat label="Out of stock" value={data.out_of_stock.toLocaleString()} to="/admin/products?stock=out" tone={data.out_of_stock > 0 ? 'danger' : 'default'} />
             <Stat label="Low stock" value={data.low_stock.toLocaleString()} to="/admin/products?stock=low" />
             <Stat label="Messages" value={data.unread_messages} to="/admin/inbox" />

@@ -3,13 +3,14 @@ import secrets
 from datetime import datetime, timedelta
 
 import bcrypt
-from fastapi import Cookie, Depends, FastAPI, HTTPException, Response
+from fastapi import BackgroundTasks, Cookie, Depends, FastAPI, HTTPException, Response
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from database import Base, engine, get_db
 import migrate
 import models
+import notifications
 import schemas
 
 Base.metadata.create_all(bind=engine)
@@ -758,6 +759,7 @@ def validate_coupon(code: str, db: Session = Depends(get_db), session_token: str
 @app.post("/api/checkout", response_model=schemas.OrderOut)
 def checkout(
     body: schemas.CheckoutIn,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     session_token: str = Depends(get_cart_session),
     user: models.User | None = Depends(get_current_user),
@@ -828,6 +830,10 @@ def checkout(
     db.query(models.CartItem).filter_by(session_token=session_token).delete()
     db.commit()
     db.refresh(order)
+
+    # Staff alert goes out after the response, so a slow provider never keeps a
+    # customer waiting on their confirmation.
+    notifications.notify_new_order(db, background_tasks, order)
     return order
 
 
@@ -901,6 +907,58 @@ def contact(body: schemas.ContactIn, db: Session = Depends(get_db)):
     db.add(models.ContactMessage(name=body.name, email=body.email, enquiry=body.enquiry))
     db.commit()
     return schemas.OkOut(message="Thanks, we'll get back to you shortly.")
+
+
+# ---------- special orders ----------
+
+
+@app.post("/api/special-requests", response_model=schemas.SpecialRequestOut, status_code=201)
+def create_special_request(
+    body: schemas.SpecialRequestIn,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+    session_token: str = Depends(get_cart_session),
+    user: models.User | None = Depends(get_current_user),
+):
+    request = models.SpecialRequest(
+        user_id=user.id if user else None,
+        session_token=session_token,
+        name=body.name,
+        email=body.email,
+        telephone=body.telephone,
+        title=body.title,
+        author=body.author,
+        isbn=body.isbn,
+        quantity=body.quantity,
+        notes=body.notes,
+        status="new",
+    )
+    db.add(request)
+    db.commit()
+    db.refresh(request)
+
+    notifications.notify_special_request(db, background_tasks, request)
+    return request
+
+
+@app.get("/api/special-requests", response_model=list[schemas.SpecialRequestOut])
+def list_special_requests(
+    db: Session = Depends(get_db),
+    session_token: str = Depends(get_cart_session),
+    user: models.User | None = Depends(get_current_user),
+):
+    """The requests this visitor can see: theirs by browser, plus their account's."""
+    q = db.query(models.SpecialRequest)
+    if user:
+        q = q.filter(
+            or_(
+                models.SpecialRequest.user_id == user.id,
+                models.SpecialRequest.session_token == session_token,
+            )
+        )
+    else:
+        q = q.filter(models.SpecialRequest.session_token == session_token)
+    return q.order_by(models.SpecialRequest.created_at.desc()).limit(50).all()
 
 
 @app.get("/api/health")

@@ -128,6 +128,22 @@ export default function Search() {
             <p className="mt-2 max-w-sm text-sm text-brand-dark/50">
               Try a different spelling or a shorter term, widen your filters, or search inside descriptions.
             </p>
+
+            <div className="mt-6 w-full max-w-sm rounded-lg border border-brand-red/20 bg-brand-cream px-5 py-5">
+              <p className="text-sm font-medium text-brand-dark">Still can&rsquo;t find it?</p>
+              <p className="mt-1 text-sm text-brand-dark/60">
+                We can try to source it for you — out of stock, out of print, or something we&rsquo;ve
+                never carried.
+              </p>
+              {/* Carries the failed search across so the request form opens pre-filled. */}
+              <Link
+                to={`/special-order?title=${encodeURIComponent(q)}`}
+                className="mt-3 inline-block rounded-md bg-brand-red px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-red-dark"
+              >
+                Request this title
+              </Link>
+            </div>
+
             <BrowseCategories tree={tree} />
           </div>
         }

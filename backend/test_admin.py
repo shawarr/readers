@@ -7,6 +7,7 @@ import admin
 import database
 import main
 import models
+import notifications
 
 STAFF_PW = "staffpass123"
 ADMIN_PW = "adminpass123"
@@ -535,3 +536,132 @@ def test_actions_are_audited(owner):
     assert "placed -> confirmed" in status_entry["detail"]
     assert "called customer" in status_entry["detail"]
     assert status_entry["staff_name"] == "Owner"
+
+
+# ---------- notification settings ----------
+
+
+def test_notification_settings_require_admin(staff):
+    assert staff.get("/api/admin/settings/notifications").status_code == 403
+
+
+def test_notification_settings_defaults_are_off(owner):
+    cfg = owner.get("/api/admin/settings/notifications").json()
+    assert cfg["whatsapp_enabled"] is False
+    assert cfg["ntfy_enabled"] is False
+    assert cfg["whatsapp_ready"] is False
+    assert cfg["ntfy_ready"] is False
+
+
+def test_saving_settings_marks_channel_ready(owner):
+    saved = owner.patch(
+        "/api/admin/settings/notifications",
+        json={"ntfy_enabled": True, "ntfy_topic": "readers-orders-test"},
+    ).json()
+    assert saved["ntfy_ready"] is True
+    assert saved["ntfy_topic"] == "readers-orders-test"
+    # Survives a reload rather than living only in the response.
+    assert owner.get("/api/admin/settings/notifications").json()["ntfy_ready"] is True
+
+
+def test_secrets_are_never_returned_and_blanks_do_not_wipe(owner):
+    owner.patch(
+        "/api/admin/settings/notifications",
+        json={"twilio_account_sid": "AC123", "twilio_auth_token": "supersecret"},
+    )
+    cfg = owner.get("/api/admin/settings/notifications").json()
+    assert cfg["twilio_auth_token_set"] is True
+    assert "twilio_auth_token" not in cfg
+    assert "supersecret" not in owner.get("/api/admin/settings/notifications").text
+
+    # The form posts secrets back blank; that must not clear the stored token.
+    owner.patch("/api/admin/settings/notifications", json={"twilio_auth_token": ""})
+    assert owner.get("/api/admin/settings/notifications").json()["twilio_auth_token_set"] is True
+
+
+def test_test_send_rejects_unconfigured(owner):
+    res = owner.post("/api/admin/settings/notifications/test")
+    assert res.status_code == 400
+
+
+def test_settings_changes_are_audited_without_values(owner):
+    owner.patch("/api/admin/settings/notifications", json={"twilio_auth_token": "topsecret"})
+    entries = owner.get("/api/admin/audit").json()
+    entry = next(e for e in entries if e["entity_type"] == "settings")
+    assert "twilio_auth_token" in entry["detail"]
+    assert "topsecret" not in entry["detail"]
+
+
+def test_checkout_still_succeeds_when_provider_fails(owner, monkeypatch):
+    """A dead provider must never cost the shop an order."""
+    owner.patch(
+        "/api/admin/settings/notifications",
+        json={"ntfy_enabled": True, "ntfy_topic": "readers-orders-test"},
+    )
+
+    def explode(request):
+        raise OSError("network down")
+
+    monkeypatch.setattr(notifications, "_post", explode)
+    order_id = place_order(owner)
+    assert owner.get(f"/api/orders/{order_id}").status_code == 200
+
+
+# ---------- special orders ----------
+
+
+SPECIAL_REQUEST = {
+    "name": "Lina Odeh",
+    "email": "lina@example.com",
+    "telephone": "0791234567",
+    "title": "The Hidden Histories of Amman",
+    "author": "N. Qasim",
+}
+
+
+def test_customer_request_shows_up_for_staff(staff):
+    staff.post("/api/special-requests", json=SPECIAL_REQUEST)
+    body = staff.get("/api/admin/special-requests").json()
+    assert body["total"] == 1
+    assert body["open_count"] == 1
+    assert body["items"][0]["title"] == SPECIAL_REQUEST["title"]
+    assert body["items"][0]["telephone"] == "0791234567"
+
+
+def test_status_and_note_updates_persist(staff):
+    staff.post("/api/special-requests", json=SPECIAL_REQUEST)
+    request_id = staff.get("/api/admin/special-requests").json()["items"][0]["id"]
+
+    updated = staff.patch(
+        f"/api/admin/special-requests/{request_id}",
+        json={"status": "sourcing", "staff_note": "asked the distributor"},
+    ).json()
+    assert updated["status"] == "sourcing"
+    assert updated["staff_note"] == "asked the distributor"
+
+
+def test_closed_requests_drop_out_of_the_open_filter(staff):
+    staff.post("/api/special-requests", json=SPECIAL_REQUEST)
+    request_id = staff.get("/api/admin/special-requests").json()["items"][0]["id"]
+    staff.patch(f"/api/admin/special-requests/{request_id}", json={"status": "closed"})
+
+    assert staff.get("/api/admin/special-requests?status=open").json()["total"] == 0
+    # Still there when asked for explicitly.
+    assert staff.get("/api/admin/special-requests").json()["total"] == 1
+    assert staff.get("/api/admin/special-requests?status=closed").json()["total"] == 1
+
+
+def test_unknown_status_filter_is_rejected(staff):
+    assert staff.get("/api/admin/special-requests?status=nonsense").status_code == 400
+
+
+def test_special_request_shows_on_the_dashboard(staff):
+    staff.post("/api/special-requests", json=SPECIAL_REQUEST)
+    assert staff.get("/api/admin/dashboard").json()["pending_special_requests"] == 1
+
+
+def test_special_request_can_be_deleted(staff):
+    staff.post("/api/special-requests", json=SPECIAL_REQUEST)
+    request_id = staff.get("/api/admin/special-requests").json()["items"][0]["id"]
+    assert staff.delete(f"/api/admin/special-requests/{request_id}").status_code == 200
+    assert staff.get("/api/admin/special-requests").json()["total"] == 0

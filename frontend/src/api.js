@@ -76,6 +76,9 @@ export const api = {
 
   newsletter: (email) => post('/newsletter', { email }),
   contact: (body) => post('/contact', body),
+
+  specialRequests: () => request('/special-requests'),
+  createSpecialRequest: (body) => post('/special-requests', body),
 }
 
 export function formatJOD(value) {

@@ -9,14 +9,19 @@ import Reviews from './pages/Reviews'
 import Coupons from './pages/Coupons'
 import Products from './pages/Products'
 import Inbox from './pages/Inbox'
+import SpecialRequests from './pages/SpecialRequests'
+import Settings from './pages/Settings'
 
 const NAV = [
   { to: '/admin', end: true, label: 'Dashboard' },
   { to: '/admin/orders', label: 'Orders' },
+  { to: '/admin/special-orders', label: 'Special orders' },
   { to: '/admin/reviews', label: 'Reviews' },
   { to: '/admin/products', label: 'Catalogue' },
   { to: '/admin/coupons', label: 'Coupons' },
   { to: '/admin/inbox', label: 'Inbox' },
+  // Holds live API credentials, so it mirrors the server's admin-only check.
+  { to: '/admin/settings', label: 'Settings', adminOnly: true },
 ]
 
 function AdminLogin({ onAuthed }) {
@@ -132,7 +137,7 @@ export default function AdminApp() {
         </div>
 
         <nav className={`space-y-1 px-3 pb-4 ${navOpen ? 'block' : 'hidden'} lg:block`}>
-          {NAV.map((item) => (
+          {NAV.filter((item) => !item.adminOnly || staff.role === 'admin').map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
@@ -167,10 +172,12 @@ export default function AdminApp() {
           <Route path="/" element={<Dashboard onAuthError={handleAuthError} />} />
           <Route path="/orders" element={<Orders onAuthError={handleAuthError} />} />
           <Route path="/orders/:id" element={<OrderDetail onAuthError={handleAuthError} />} />
+          <Route path="/special-orders" element={<SpecialRequests onAuthError={handleAuthError} />} />
           <Route path="/reviews" element={<Reviews onAuthError={handleAuthError} />} />
           <Route path="/products" element={<Products onAuthError={handleAuthError} />} />
           <Route path="/coupons" element={<Coupons onAuthError={handleAuthError} />} />
           <Route path="/inbox" element={<Inbox onAuthError={handleAuthError} />} />
+          <Route path="/settings" element={<Settings onAuthError={handleAuthError} />} />
           <Route path="*" element={<Navigate to="/admin" replace />} />
         </Routes>
       </main>

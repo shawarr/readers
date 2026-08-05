@@ -258,3 +258,50 @@ class ContactMessage(Base):
     email = Column(String, nullable=False)
     enquiry = Column(Text, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class SpecialRequest(Base):
+    """A customer asking for a title the shop doesn't currently stock.
+
+    Deliberately not tied to a Product: the whole point is that the thing being
+    asked for isn't in the catalogue yet. Staff work these by hand, so the
+    status field tracks the sourcing conversation rather than any stock state.
+    """
+
+    __tablename__ = "special_requests"
+    id = Column(Integer, primary_key=True)
+    # Anonymous requests are allowed — losing a lead to a signup wall would be
+    # worse than an unauthenticated row. Session ties it to the browser so the
+    # customer can still see their own requests back.
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    session_token = Column(String, index=True, nullable=True)
+
+    name = Column(String, nullable=False)
+    email = Column(String, nullable=False)
+    telephone = Column(String, nullable=True)
+
+    title = Column(String, nullable=False)
+    author = Column(String, nullable=True)
+    isbn = Column(String, nullable=True)
+    quantity = Column(Integer, default=1)
+    notes = Column(Text, nullable=True)
+
+    status = Column(String, default="new", index=True)
+    staff_note = Column(Text, nullable=True)
+
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class Setting(Base):
+    """Key/value store for config staff edit from the admin panel.
+
+    Deliberately untyped: these are settings a shop owner changes a handful of
+    times ever, and a string column keeps adding one to a form change rather
+    than a migration.
+    """
+
+    __tablename__ = "settings"
+    key = Column(String, primary_key=True)
+    value = Column(Text, nullable=True)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

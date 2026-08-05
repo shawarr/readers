@@ -63,6 +63,14 @@ export const adminApi = {
   products: (params) => request(`/products${qs(params)}`),
   updateProduct: (id, body) => patch(`/products/${id}`, body),
 
+  specialRequests: (params) => request(`/special-requests${qs(params)}`),
+  updateSpecialRequest: (id, body) => patch(`/special-requests/${id}`, body),
+  deleteSpecialRequest: (id) => del(`/special-requests/${id}`),
+
+  notificationSettings: () => request('/settings/notifications'),
+  updateNotificationSettings: (body) => patch('/settings/notifications', body),
+  testNotification: () => post('/settings/notifications/test'),
+
   customers: () => request('/customers'),
   messages: () => request('/messages'),
   deleteMessage: (id) => del(`/messages/${id}`),

@@ -1,5 +1,8 @@
 """End-to-end API tests covering every storefront endpoint."""
 
+from fastapi.testclient import TestClient
+
+import main
 import models
 
 
@@ -695,3 +698,40 @@ def test_contact_form(client, db):
     assert res.status_code == 201
     assert db.query(models.ContactMessage).count() == 1
     assert client.post("/api/contact", json={"name": "S", "email": "x", "enquiry": "hi"}).status_code == 422
+
+
+# ---------- special orders ----------
+
+
+REQUEST = {
+    "name": "Lina Odeh",
+    "email": "lina@example.com",
+    "telephone": "0791234567",
+    "title": "The Hidden Histories of Amman",
+    "author": "N. Qasim",
+    "quantity": 2,
+    "notes": "Arabic edition if possible",
+}
+
+
+def test_special_request_is_created_for_anonymous_visitors(client):
+    res = client.post("/api/special-requests", json=REQUEST)
+    assert res.status_code == 201
+    body = res.json()
+    assert body["title"] == REQUEST["title"]
+    assert body["status"] == "new"
+    assert body["quantity"] == 2
+
+
+def test_special_requests_are_scoped_to_the_visitor(client):
+    client.post("/api/special-requests", json=REQUEST)
+    assert len(client.get("/api/special-requests").json()) == 1
+
+    # A different browser must not see it.
+    with TestClient(main.app) as other:
+        assert other.get("/api/special-requests").json() == []
+
+
+def test_special_request_requires_a_title(client):
+    res = client.post("/api/special-requests", json={**REQUEST, "title": ""})
+    assert res.status_code == 422

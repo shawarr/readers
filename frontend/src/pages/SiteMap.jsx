@@ -13,6 +13,7 @@ const INFO_LINKS = [
   { to: '/info/about', label: 'About Us' },
   { to: '/info/privacy', label: 'Security and Privacy' },
   { to: '/info/terms', label: 'Terms & Conditions' },
+  { to: '/special-order', label: 'Special Orders' },
   { to: '/contact', label: 'Contact Us' },
 ]
 

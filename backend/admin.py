@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 import admin_schemas as s
 import models
+import notifications
 from database import get_db
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
@@ -26,6 +27,11 @@ COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "1") != "0"
 STAFF_SESSION_TTL = timedelta(hours=12)
 
 ORDER_STATUSES = ["placed", "confirmed", "ready", "out_for_delivery", "completed", "cancelled"]
+
+SPECIAL_REQUEST_STATUSES = ["new", "sourcing", "found", "unavailable", "closed"]
+# What still needs a human. Unlike orders these move freely — sourcing a book
+# often loops back — so there is no transition table, just an "open" set.
+OPEN_SPECIAL_REQUEST_STATUSES = ["new", "sourcing", "found"]
 
 # Which transitions are legal. Orders move forward, or get cancelled, and a
 # completed order is terminal so it cannot be quietly reopened.
@@ -192,6 +198,9 @@ def dashboard(db: Session = Depends(get_db), _: models.StaffUser = Depends(requi
         .filter(models.Order.status.in_(["placed", "confirmed", "ready"]))
         .count(),
         pending_reviews=db.query(models.Review).filter_by(approved=False).count(),
+        pending_special_requests=db.query(models.SpecialRequest)
+        .filter(models.SpecialRequest.status.in_(OPEN_SPECIAL_REQUEST_STATUSES))
+        .count(),
         unread_messages=db.query(models.ContactMessage).count(),
         out_of_stock=db.query(models.Product)
         .filter(models.Product.status.is_(True), models.Product.quantity <= 0)
@@ -659,3 +668,138 @@ def list_stock_alerts(db: Session = Depends(get_db), _: models.StaffUser = Depen
 @router.get("/audit", response_model=list[s.AuditLogOut])
 def list_audit(db: Session = Depends(get_db), _: models.StaffUser = Depends(require_admin)):
     return db.query(models.AuditLog).order_by(models.AuditLog.created_at.desc()).limit(200).all()
+
+
+# ---------- special orders ----------
+
+
+@router.get("/special-requests", response_model=s.AdminSpecialRequestListOut)
+def list_special_requests(
+    status: str | None = Query(default=None),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=25, ge=1, le=100),
+    db: Session = Depends(get_db),
+    _: models.StaffUser = Depends(require_staff),
+):
+    q = db.query(models.SpecialRequest)
+    if status == "open":
+        q = q.filter(models.SpecialRequest.status.in_(OPEN_SPECIAL_REQUEST_STATUSES))
+    elif status:
+        if status not in SPECIAL_REQUEST_STATUSES:
+            raise HTTPException(400, "Unknown status")
+        q = q.filter(models.SpecialRequest.status == status)
+
+    q = q.order_by(models.SpecialRequest.created_at.desc())
+    items, total, pages = paginate(q, page, page_size)
+
+    return s.AdminSpecialRequestListOut(
+        items=[s.AdminSpecialRequestOut.model_validate(r) for r in items],
+        total=total,
+        page=page,
+        pages=pages,
+        open_count=db.query(models.SpecialRequest)
+        .filter(models.SpecialRequest.status.in_(OPEN_SPECIAL_REQUEST_STATUSES))
+        .count(),
+    )
+
+
+@router.patch("/special-requests/{request_id}", response_model=s.AdminSpecialRequestOut)
+def update_special_request(
+    request_id: int,
+    body: s.AdminSpecialRequestIn,
+    db: Session = Depends(get_db),
+    staff: models.StaffUser = Depends(require_staff),
+):
+    row = db.query(models.SpecialRequest).filter_by(id=request_id).first()
+    if not row:
+        raise HTTPException(404, "Request not found")
+
+    changes = []
+    if body.status is not None and body.status != row.status:
+        changes.append(f"{row.status} -> {body.status}")
+        row.status = body.status
+    if body.staff_note is not None:
+        row.staff_note = body.staff_note
+        changes.append("note")
+
+    if changes:
+        audit(db, staff, "update", "special_request", request_id, ", ".join(changes))
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+@router.delete("/special-requests/{request_id}")
+def delete_special_request(
+    request_id: int, db: Session = Depends(get_db), staff: models.StaffUser = Depends(require_staff)
+):
+    row = db.query(models.SpecialRequest).filter_by(id=request_id).first()
+    if not row:
+        raise HTTPException(404, "Request not found")
+    db.delete(row)
+    audit(db, staff, "delete", "special_request", request_id)
+    db.commit()
+    return {"ok": True}
+
+
+# ---------- notification settings ----------
+#
+# Admin-only rather than staff-wide: these hold live API credentials, and the
+# blast radius of a leaked token is the shop's WhatsApp number.
+
+
+def _settings_payload(db: Session) -> s.NotificationSettingsOut:
+    cfg = notifications.get_settings(db)
+    payload = notifications.redact(cfg)
+    payload["whatsapp_enabled"] = notifications.truthy(cfg["whatsapp_enabled"])
+    payload["ntfy_enabled"] = notifications.truthy(cfg["ntfy_enabled"])
+    payload["whatsapp_ready"] = notifications.whatsapp_ready(cfg)
+    payload["ntfy_ready"] = notifications.ntfy_ready(cfg)
+    return s.NotificationSettingsOut(**payload)
+
+
+@router.get("/settings/notifications", response_model=s.NotificationSettingsOut)
+def get_notification_settings(
+    db: Session = Depends(get_db), _: models.StaffUser = Depends(require_admin)
+):
+    return _settings_payload(db)
+
+
+@router.patch("/settings/notifications", response_model=s.NotificationSettingsOut)
+def update_notification_settings(
+    body: s.NotificationSettingsIn,
+    db: Session = Depends(get_db),
+    staff: models.StaffUser = Depends(require_admin),
+):
+    updates = body.model_dump(exclude_unset=True, exclude_none=True)
+    # Booleans go in as the "1"/"0" strings the key/value store speaks.
+    for key in ("whatsapp_enabled", "ntfy_enabled"):
+        if key in updates:
+            updates[key] = "1" if updates[key] else "0"
+
+    notifications.save_settings(db, updates)
+    # Log which keys moved, never their values.
+    audit(db, staff, "update", "settings", "notifications", ", ".join(sorted(updates)))
+    db.commit()
+    return _settings_payload(db)
+
+
+@router.post("/settings/notifications/test", response_model=s.TestNotificationOut)
+def test_notification_settings(
+    db: Session = Depends(get_db), staff: models.StaffUser = Depends(require_admin)
+):
+    """Send a real message on every enabled channel and report what happened.
+
+    Runs inline rather than in the background — the whole point is to hand the
+    provider's error text straight back to whoever is filling in the form.
+    """
+    cfg = notifications.get_settings(db)
+    if not notifications.whatsapp_ready(cfg) and not notifications.ntfy_ready(cfg):
+        raise HTTPException(400, "No notification channel is enabled and fully configured")
+
+    body = (
+        f"Test alert from Readers Bookshop admin.\n"
+        f"Sent by {staff.name}.\n\n"
+        f"If you can read this, new orders will reach you here."
+    )
+    return {"results": notifications.dispatch(cfg, body, "Readers test alert")}

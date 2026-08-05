@@ -93,6 +93,7 @@ export default function Footer() {
             <li><Link to="/info/about" className="hover:text-brand-gold">About Us</Link></li>
             <li><Link to="/info/privacy" className="hover:text-brand-gold">Security &amp; Privacy</Link></li>
             <li><Link to="/info/terms" className="hover:text-brand-gold">Terms &amp; Conditions</Link></li>
+            <li><Link to="/special-order" className="hover:text-brand-gold">Special Orders</Link></li>
             <li><Link to="/contact" className="hover:text-brand-gold">Contact Us</Link></li>
             <li><Link to="/sitemap" className="hover:text-brand-gold">Site Map</Link></li>
           </ul>

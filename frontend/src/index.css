@@ -26,8 +26,8 @@ h1, h2, h3, .font-heading {
 }
 
 ::selection {
-  background-color: var(--color-brand-gold);
-  color: var(--color-brand-dark);
+  background-color: var(--color-brand-red);
+  color: #fff;
 }
 
 /* iOS Safari auto-zooms the viewport when a focused form control has a font-size

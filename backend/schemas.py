@@ -288,3 +288,31 @@ class ContactIn(BaseModel):
 class OkOut(BaseModel):
     ok: bool = True
     message: str | None = None
+
+
+# ---------- special orders ----------
+
+
+class SpecialRequestIn(BaseModel):
+    name: str = Field(min_length=2, max_length=64)
+    email: EmailStr
+    telephone: str | None = Field(default=None, max_length=32)
+    title: str = Field(min_length=2, max_length=256)
+    author: str | None = Field(default=None, max_length=128)
+    isbn: str | None = Field(default=None, max_length=32)
+    quantity: int = Field(default=1, ge=1, le=99)
+    notes: str | None = Field(default=None, max_length=2000)
+
+
+class SpecialRequestOut(BaseModel):
+    id: int
+    title: str
+    author: str | None
+    isbn: str | None
+    quantity: int
+    notes: str | None
+    status: str
+    created_at: datetime
+
+    class Config:
+        from_attributes = True

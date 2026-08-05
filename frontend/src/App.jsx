@@ -16,6 +16,7 @@ import Wishlist from './pages/Wishlist'
 import Account from './pages/Account'
 import OrderDetail from './pages/OrderDetail'
 import Contact from './pages/Contact'
+import SpecialOrder from './pages/SpecialOrder'
 import Info from './pages/Info'
 import SiteMap from './pages/SiteMap'
 import NotFound from './pages/NotFound'
@@ -42,6 +43,7 @@ function Storefront() {
           <Route path="/account" element={<Account />} />
           <Route path="/order/:id" element={<OrderDetail />} />
           <Route path="/contact" element={<Contact />} />
+          <Route path="/special-order" element={<SpecialOrder />} />
           <Route path="/info/:slug" element={<Info />} />
           <Route path="/sitemap" element={<SiteMap />} />
           <Route path="*" element={<NotFound />} />

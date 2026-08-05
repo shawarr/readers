@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, EmailStr, Field
 
@@ -35,6 +36,7 @@ class DashboardOut(BaseModel):
     revenue_week: float
     pending_orders: int
     pending_reviews: int
+    pending_special_requests: int
     unread_messages: int
     out_of_stock: int
     low_stock: int
@@ -288,7 +290,84 @@ class AuditLogOut(BaseModel):
         from_attributes = True
 
 
+class NotificationSettingsIn(BaseModel):
+    """Every field optional: the form PATCHes whatever the staff member changed.
+
+    Secrets left blank mean "keep what's stored", which is what lets the UI show
+    a masked placeholder instead of ever sending a live token back to the browser.
+    """
+
+    whatsapp_enabled: bool | None = None
+    whatsapp_provider: Literal["twilio", "meta"] | None = None
+    whatsapp_to: str | None = None
+    twilio_account_sid: str | None = None
+    twilio_auth_token: str | None = None
+    twilio_whatsapp_from: str | None = None
+    meta_access_token: str | None = None
+    meta_phone_number_id: str | None = None
+    meta_api_version: str | None = None
+    ntfy_enabled: bool | None = None
+    ntfy_server: str | None = None
+    ntfy_topic: str | None = None
+    ntfy_token: str | None = None
+
+
+class NotificationSettingsOut(BaseModel):
+    whatsapp_enabled: bool
+    whatsapp_provider: str
+    whatsapp_to: str
+    twilio_account_sid: str
+    twilio_auth_token_set: bool
+    twilio_whatsapp_from: str
+    meta_access_token_set: bool
+    meta_phone_number_id: str
+    meta_api_version: str
+    ntfy_enabled: bool
+    ntfy_server: str
+    ntfy_topic: str
+    ntfy_token_set: bool
+    whatsapp_ready: bool
+    ntfy_ready: bool
+
+
+class TestNotificationOut(BaseModel):
+    results: dict[str, str]
+
+
 class PagedOut(BaseModel):
     total: int
     page: int
     pages: int
+
+
+class AdminSpecialRequestOut(BaseModel):
+    id: int
+    name: str
+    email: str
+    telephone: str | None
+    title: str
+    author: str | None
+    isbn: str | None
+    quantity: int
+    notes: str | None
+    status: str
+    staff_note: str | None
+    user_id: int | None
+    created_at: datetime
+    updated_at: datetime | None
+
+    class Config:
+        from_attributes = True
+
+
+class AdminSpecialRequestListOut(BaseModel):
+    items: list[AdminSpecialRequestOut]
+    total: int
+    page: int
+    pages: int
+    open_count: int
+
+
+class AdminSpecialRequestIn(BaseModel):
+    status: Literal["new", "sourcing", "found", "unavailable", "closed"] | None = None
+    staff_note: str | None = None
