@@ -29,8 +29,8 @@ STAFF_SESSION_TTL = timedelta(hours=12)
 ORDER_STATUSES = ["placed", "confirmed", "ready", "out_for_delivery", "completed", "cancelled"]
 
 SPECIAL_REQUEST_STATUSES = ["new", "sourcing", "found", "unavailable", "closed"]
-# What still needs a human. Unlike orders these move freely — sourcing a book
-# often loops back — so there is no transition table, just an "open" set.
+# What still needs a human. Unlike orders these move freely, because sourcing a
+# book often loops back, so there is no transition table, just an "open" set.
 OPEN_SPECIAL_REQUEST_STATUSES = ["new", "sourcing", "found"]
 
 # Which transitions are legal. Orders move forward, or get cancelled, and a
@@ -405,7 +405,7 @@ def list_reviews(
 
 def _recount_product_rating(db: Session, product_id: int):
     """Aggregates must always reflect the approved reviews, so recompute rather
-    than incrementally adjust — that way moderation can never drift them."""
+    than incrementally adjust, so moderation can never drift them."""
     product = db.query(models.Product).filter_by(id=product_id).first()
     if not product:
         return
@@ -790,7 +790,7 @@ def test_notification_settings(
 ):
     """Send a real message on every enabled channel and report what happened.
 
-    Runs inline rather than in the background — the whole point is to hand the
+    Runs inline rather than in the background, because the whole point is to hand the
     provider's error text straight back to whoever is filling in the form.
     """
     cfg = notifications.get_settings(db)

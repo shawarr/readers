@@ -8,7 +8,7 @@ Two things drive the shape of this module:
 * Every send is fire-and-forget. An order is money in the door; an alert is a
   convenience, so a provider outage must never turn into a failed checkout.
 
-Channels are independent — WhatsApp and ntfy can both be on, and each is tried
+Channels are independent: WhatsApp and ntfy can both be on, and each is tried
 regardless of whether the other failed.
 """
 
@@ -107,24 +107,24 @@ def format_order_message(order, items) -> str:
     Plain text so it survives every channel unchanged, front-loading what staff
     act on first: who to call, where it goes, what to pick.
     """
-    name = " ".join(p for p in (order.first_name, order.last_name) if p) or "—"
+    name = " ".join(p for p in (order.first_name, order.last_name) if p) or "-"
 
     location_parts = [order.address_1, order.address_2, order.area, order.city, order.country]
-    location = ", ".join(p for p in location_parts if p) or "—"
+    location = ", ".join(p for p in location_parts if p) or "-"
 
     lines = [
         f"New order #{order.id}",
         "",
         f"Customer: {name}",
-        f"Number: {order.telephone or '—'}",
+        f"Number: {order.telephone or '-'}",
         f"Location: {location}",
-        f"Shipping: {order.shipping_method or '—'}",
-        f"Payment: {order.payment_method or '—'}",
+        f"Shipping: {order.shipping_method or '-'}",
+        f"Payment: {order.payment_method or '-'}",
         "",
         "Books:",
     ]
     for item in items:
-        lines.append(f"• {item.title} x{item.qty} — {item.price:.2f} JOD")
+        lines.append(f"• {item.title} x{item.qty} ({item.price:.2f} JOD)")
 
     lines.append("")
     lines.append(f"Total: {order.total:.2f} JOD")
@@ -255,7 +255,7 @@ def dispatch(cfg: dict, body: str, title: str = "New order") -> dict:
             log.error("ntfy send failed: %s", results["ntfy"])
 
     if not results:
-        log.info("Order alert skipped — no channel configured")
+        log.info("Order alert skipped, no channel configured")
 
     return results
 
@@ -265,7 +265,7 @@ def format_special_request_message(request) -> str:
         f"Special order request #{request.id}",
         "",
         f"Customer: {request.name}",
-        f"Number: {request.telephone or '—'}",
+        f"Number: {request.telephone or '-'}",
         f"Email: {request.email}",
         "",
         f"Title: {request.title}",
@@ -300,7 +300,7 @@ def notify_new_order(db, background_tasks, order) -> None:
     """Queue the alert for after the response.
 
     Config and message are resolved here, while the request's DB session is
-    still open — the background task runs with detached ORM objects.
+    still open, since the background task runs with detached ORM objects.
     """
     cfg = get_settings(db)
     if not whatsapp_ready(cfg) and not ntfy_ready(cfg):

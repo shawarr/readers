@@ -270,7 +270,7 @@ class SpecialRequest(Base):
 
     __tablename__ = "special_requests"
     id = Column(Integer, primary_key=True)
-    # Anonymous requests are allowed — losing a lead to a signup wall would be
+    # Anonymous requests are allowed, since losing a lead to a signup wall would be
     # worse than an unauthenticated row. Session ties it to the browser so the
     # customer can still see their own requests back.
     user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
