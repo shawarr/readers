@@ -100,7 +100,7 @@ export default function Settings({ onAuthError }) {
   }
 
   const secretSaved = Object.fromEntries(SECRETS.map(([key, flag]) => [key, settings[flag]]))
-  const secretPlaceholder = (key) => (secretSaved[key] ? '•••••••• saved — leave blank to keep' : '')
+  const secretPlaceholder = (key) => (secretSaved[key] ? '•••••••• saved, leave blank to keep' : '')
 
   return (
     <>
@@ -139,14 +139,14 @@ export default function Settings({ onAuthError }) {
         )}
 
         <Card
-          title="ntfy — push to staff phones"
+          title="ntfy: push to staff phones"
           action={<ReadyBadge ready={settings.ntfy_ready} />}
         >
           <div className="space-y-4 px-5 py-4">
             <p className="text-sm text-slate-500">
               Free and instant. Install the ntfy app, subscribe to your topic, and every staff
-              member who subscribes gets the alert. Pick a long, unguessable topic name — on the
-              public server, anyone who knows it can read your orders.
+              member who subscribes gets the alert. Pick a long, unguessable topic name, because on
+              the public server anyone who knows it can read your orders.
             </p>
             <Toggle
               checked={!!form.ntfy_enabled}
@@ -183,7 +183,7 @@ export default function Settings({ onAuthError }) {
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Provider">
                 <select {...field('whatsapp_provider')}>
-                  <option value="twilio">Twilio (sandbox — quick to start)</option>
+                  <option value="twilio">Twilio (sandbox, quick to start)</option>
                   <option value="meta">Meta Cloud API (cheaper per message)</option>
                 </select>
               </Field>
@@ -231,7 +231,7 @@ export default function Settings({ onAuthError }) {
             <p className="text-sm text-slate-500">
               WhatsApp only delivers free-form messages within 24 hours of the recipient last
               messaging the business number. If alerts go quiet, message the number from the shop
-              phone to reopen that window — or set up an approved utility template.
+              phone to reopen that window, or set up an approved utility template.
             </p>
           </div>
         </Card>

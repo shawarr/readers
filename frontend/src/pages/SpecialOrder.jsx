@@ -8,7 +8,7 @@ const inputClass =
 const STATUS_LABELS = {
   new: 'Received',
   sourcing: 'Looking for it',
-  found: 'Found — we’ll be in touch',
+  found: 'Found, we’ll be in touch',
   unavailable: 'Couldn’t source',
   closed: 'Closed',
 }
@@ -91,7 +91,7 @@ export default function SpecialOrder() {
 
       <h1 className="font-heading text-3xl text-brand-dark">Can&rsquo;t find it? We&rsquo;ll look.</h1>
       <p className="mt-2 max-w-xl text-sm text-brand-dark/60">
-        Tell us what you&rsquo;re after and we&rsquo;ll try to source it — whether it&rsquo;s out of stock, out
+        Tell us what you&rsquo;re after and we&rsquo;ll try to source it, whether it&rsquo;s out of stock, out
         of print, or something we&rsquo;ve never carried. There&rsquo;s no charge and no obligation to buy.
       </p>
 

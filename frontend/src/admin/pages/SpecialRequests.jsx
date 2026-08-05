@@ -82,7 +82,7 @@ function RequestCard({ row, onChange, onDelete }) {
             rows={2}
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="Staff notes — distributor checked, price quoted, customer called…"
+            placeholder="Staff notes: distributor checked, price quoted, customer called…"
             className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-slate-500"
           />
           {dirty && (
